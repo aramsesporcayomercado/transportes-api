@@ -54,7 +54,7 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from rest_framework_nested import routers as nested
-
+from django.http import JsonResponse
 # Imports de views 
 from flotillas.views import (
     AsignacionOperadorViewSet,
@@ -118,6 +118,14 @@ viajes_router.register(r"paradas", ParadaViajeViewSet, basename="viaje-parada")
 paradas_router = nested.NestedDefaultRouter(viajes_router, r"paradas", lookup="parada")
 paradas_router.register(r"evidencias", EvidenciaViewSet, basename="parada-evidencia")
 
+def api_root(request):
+    return JsonResponse({
+        "message": "🚛 Transportes API",
+        "version": "v1",
+        "docs": "/api/v1/",
+        "admin": "/admin/",
+    })
+
 #  URL patterns
 api_v1 = [
     path("", include(router.urls)),
@@ -129,6 +137,7 @@ api_v1 = [
 ]
 
 urlpatterns = [
+    path('', api_root),
     path("admin/",      admin.site.urls),
     path("api/v1/",     include(api_v1)),
     # Auth JWT (SimpleJWT)
