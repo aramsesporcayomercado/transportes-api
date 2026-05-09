@@ -55,6 +55,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from rest_framework_nested import routers as nested
 from django.http import JsonResponse
+from incidencias.views import IncidenciaViewSet
 # Imports de views 
 from flotillas.views import (
     AsignacionOperadorViewSet,
@@ -88,6 +89,9 @@ router.register(r"flotillas/asignaciones", AsignacionOperadorViewSet, basename="
 
 # Operadores
 router.register(r"operadores", OperadorViewSet, basename="operador")
+
+# Incidencias
+router.register(r"incidencias", IncidenciaViewSet, basename="incidencia")
 
 # Clientes
 router.register(r"clientes", ClienteViewSet, basename="cliente")

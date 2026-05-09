@@ -54,6 +54,8 @@ INSTALLED_APPS = [
 'operadores',
     'viajes',
     'usuarios',
+    'incidencias',
+    'gastos',
     "django_filters"
 ]
 AUTH_USER_MODEL = 'usuarios.Usuario'
