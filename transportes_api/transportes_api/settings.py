@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from datetime import timedelta
+
 
 load_dotenv()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -31,17 +33,34 @@ DEBUG = True
 ALLOWED_HOSTS = []
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
+    
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
     ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon':  '100/day',
+        'user':  '1000/day',
+        'login': '5/min',    # ← límite específico para el endpoint de login
+    },
+
 }
 
 # Application definition
 
 INSTALLED_APPS = [
     'daphne',
+    'corsheaders',
     'rest_framework',
     'rest_framework.authtoken',
+    'rest_framework_simplejwt',             
+    'rest_framework_simplejwt.token_blacklist',  
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -51,7 +70,7 @@ INSTALLED_APPS = [
     'channels',      
     'clientes',
     'flotillas', 
-'operadores',
+    'operadores',
     'viajes',
     'usuarios',
     'incidencias',
@@ -71,6 +90,8 @@ ASGI_APPLICATION = "transportes_api.asgi.application"
 
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',   
+    'django.middleware.common.CommonMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -97,6 +118,39 @@ TEMPLATES = [
     },
 ]
 
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:5173',   # React / Vite dev
+    'http://127.0.0.1:5173',
+]
+
+CORS_ALLOW_CREDENTIALS = True   # Necesario para que las cookies httpOnly viajen
+
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'authorization',
+    'content-type',
+    'x-csrftoken',
+]
+
+SIMPLE_JWT = {
+    # Tiempos de vida
+    'ACCESS_TOKEN_LIFETIME':  timedelta(minutes=15),  # Corto — si se filtra, expira rápido
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+ 
+    # Seguridad
+    'ROTATE_REFRESH_TOKENS':   True,   # Cada refresh emite un nuevo refresh token
+    'BLACKLIST_AFTER_ROTATION': True,  # El anterior queda inválido en DB
+    'UPDATE_LAST_LOGIN':        True,
+ 
+    # Algoritmo
+    'ALGORITHM': 'HS256',
+ 
+    # Headers
+    'AUTH_HEADER_TYPES': ('Bearer',),
+ 
+    # Claims extra — agrega rol al payload del token
+    'TOKEN_OBTAIN_SERIALIZER': 'rest_framework_simplejwt.serializers.TokenObtainPairSerializer',
+}
 
 
 
