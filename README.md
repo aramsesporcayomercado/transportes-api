@@ -178,7 +178,7 @@ nanobot onboard
 }
 ```
 
-4. El archivo MCP está en la carpeta `mcp/` de este repo. Genera tu token así:
+4. Genera tu token de API:
 ```bash
 python manage.py shell
 ```
@@ -225,6 +225,7 @@ cp .env.example .env
 # Edita .env con tus credenciales
 
 # 5. Crear base de datos transportes_db en PostgreSQL
+# Usa pgAdmin o psql: CREATE DATABASE transportes_db;
 
 # 6. Migraciones
 python manage.py migrate
@@ -250,21 +251,67 @@ python manage.py runserver
 
 ---
 
+## 🌱 Datos de Prueba (Seed)
+
+El proyecto incluye un script `seed.py` que crea datos realistas para probar la API y Nanobot:
+
+- **3 clientes:** Barcel, Coala y Vaquita Feliz
+- **3 unidades:** 2 tractocamiones y 1 rabón
+- **3 operadores** con licencias y datos completos
+- **3 viajes activos** con historial GPS real para probar en el mapa
+
+### Ejecutar el seed
+
+```bash
+python manage.py shell < seed.py
+```
+
+Al terminar imprime los IDs de cada viaje:
+
+```
+📋 IDs para probar en Nanobot:
+   Barcel        → uuid-del-viaje
+   Coala         → uuid-del-viaje
+   Vaquita Feliz → uuid-del-viaje
+
+💬 Pregúntale a Nanobot:
+   ¿Dónde está el camión del viaje uuid-del-viaje?
+```
+
+---
+
+## 🖥️ Django Admin
+
+Para insertar y administrar datos visualmente entra al panel de administración:
+
+```
+http://127.0.0.1:8000/admin/
+```
+
+Inicia sesión con el superusuario que creaste. Desde ahí puedes crear clientes, unidades, operadores y viajes sin necesidad de frontend.
+
+---
+
 ## 📁 Estructura del Proyecto
 
 ```
 transportes-api/
 ├── transportes_api/
 │   ├── clientes/
+│   │   └── admin.py          ← Panel admin clientes
 │   ├── flotillas/
+│   │   └── admin.py          ← Panel admin flotillas
 │   ├── operadores/
+│   │   └── admin.py          ← Panel admin operadores
 │   ├── usuarios/
+│   │   └── admin.py          ← Panel admin usuarios
 │   ├── viajes/
 │   │   ├── models.py
 │   │   ├── serializers.py
 │   │   ├── views.py
 │   │   ├── consumers.py      ← WebSocket GPS
-│   │   └── routing.py        ← Rutas WebSocket
+│   │   ├── routing.py        ← Rutas WebSocket
+│   │   └── admin.py          ← Panel admin viajes
 │   ├── transportes_api/
 │   │   ├── settings.py
 │   │   ├── urls.py
@@ -273,6 +320,7 @@ transportes-api/
 ├── mcp/
 │   ├── mcp_transportes.py    ← MCP Server para Nanobot
 │   └── .env.example
+├── seed.py                   ← Datos de prueba
 ├── .env.example
 ├── requirements.txt
 └── README.md

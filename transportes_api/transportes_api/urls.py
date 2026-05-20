@@ -28,7 +28,6 @@ from viajes.views import (
     ParadaViajeViewSet,
     ViajeViewSet,
 )
-from usuarios.views import LoginView, RefreshView, LogoutView, MeView
 
 #  Router raíz
 router = DefaultRouter()
@@ -88,13 +87,11 @@ api_v1 = [
     path("", include(clientes_router.urls)),
     path("", include(viajes_router.urls)),
     path("", include(paradas_router.urls)),
-    path("auth/login/",   LoginView.as_view(),   name="auth-login"),
-    path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
-    path("auth/logout/",  LogoutView.as_view(),  name="auth-logout"),
-    path("auth/me/",      MeView.as_view(),      name="auth-me"),
+    path("auth/", include("usuarios.urls"))
 ]
 
 urlpatterns = [
+    
     path('', api_root),
     path("admin/",      admin.site.urls),
     path("api/v1/",     include(api_v1)),
