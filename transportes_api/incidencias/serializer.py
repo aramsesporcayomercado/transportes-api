@@ -15,7 +15,6 @@ TRANSICIONES_VALIDAS: dict[str, list[str]] = {
 
 # EVIDENCIA
 
-
 class EvidenciaIncidenciaSerializer(serializers.ModelSerializer):
     subida_por_email = serializers.CharField(
         source='subida_por.email', read_only=True
@@ -51,7 +50,7 @@ class EvidenciaIncidenciaCreateSerializer(serializers.ModelSerializer):
 class IncidenciaListSerializer(serializers.ModelSerializer):
     """
     Vista compacta para tabla — logística ve muchas a la vez.
-    CONTRATO: view debe usar select_related('operador', 'viaje', 'unidad')
+    
     """
     tipo_label      = serializers.CharField(source='get_tipo_display', read_only=True)
     prioridad_label = serializers.CharField(source='get_prioridad_display', read_only=True)
@@ -94,7 +93,6 @@ class IncidenciaListSerializer(serializers.ModelSerializer):
 class IncidenciaDetailSerializer(serializers.ModelSerializer):
     """
     Vista completa — evidencias + auditoría completa.
-    CONTRATO: view debe usar con_todo() del manager.
     """
     tipo_label      = serializers.CharField(source='get_tipo_display', read_only=True)
     prioridad_label = serializers.CharField(source='get_prioridad_display', read_only=True)

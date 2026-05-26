@@ -1,10 +1,4 @@
-"""
-operadores/views.py
-===================
-Contratos de contexto (definidos en serializers.py):
-  - ContactoEmergenciaSerializer.validate → context['operador']
-  - DocumentoOperadorSerializer.get_archivo_url → context['request']
-"""
+
 from __future__ import annotations
 
 import logging
@@ -47,7 +41,7 @@ class EsLecturaOEscrituraConRol(permissions.BasePermission):
         return getattr(request.user, "rol", None) in ROLES_ESCRITURA
 
 
-#  Mixin serializer por acción 
+
 
 class SerializerPorAccion:
     serializer_classes: dict[str, type] = {}
@@ -56,20 +50,10 @@ class SerializerPorAccion:
         return self.serializer_classes.get(self.action, super().get_serializer_class())  # type: ignore[misc]
 
 
-#  OperadorViewSet 
+
 
 class OperadorViewSet(SerializerPorAccion, viewsets.ModelViewSet):
-    """
-    list           GET    /operadores/
-    create         POST   /operadores/
-    retrieve       GET    /operadores/{id}/
-    update         PUT    /operadores/{id}/
-    partial_update PATCH  /operadores/{id}/
-    destroy        DELETE /operadores/{id}/      → solo superadmin
-    dar_baja       POST   /operadores/{id}/dar-baja/
-    reactivar      POST   /operadores/{id}/reactivar/
-    """
-
+    
     permission_classes = [EsLecturaOEscrituraConRol]
     filter_backends    = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields   = ["activo", "tipo_licencia", "es_permisionario"]
@@ -157,13 +141,6 @@ class OperadorViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 #  ContactoEmergenciaViewSet 
 
 class ContactoEmergenciaViewSet(viewsets.ModelViewSet):
-    """
-    GET/POST   /operadores/{operador_pk}/contactos/
-    PUT/PATCH  /operadores/{operador_pk}/contactos/{id}/
-    DELETE     /operadores/{operador_pk}/contactos/{id}/
-
-    CONTRATO: ContactoEmergenciaSerializer.validate requiere context['operador']
-    """
 
     permission_classes = [EsLecturaOEscrituraConRol]
     serializer_class   = ContactoEmergenciaSerializer
@@ -187,13 +164,6 @@ class ContactoEmergenciaViewSet(viewsets.ModelViewSet):
 #  DocumentoOperadorViewSet 
 
 class DocumentoOperadorViewSet(viewsets.ModelViewSet):
-    """
-    GET/POST   /operadores/{operador_pk}/documentos/
-    DELETE     /operadores/{operador_pk}/documentos/{id}/   → solo superadmin
-
-    CONTRATO: DocumentoOperadorSerializer.get_archivo_url requiere context['request']
-    (ya incluido automáticamente vía get_serializer_context)
-    """
 
     permission_classes = [EsLecturaOEscrituraConRol]
     serializer_class   = DocumentoOperadorSerializer

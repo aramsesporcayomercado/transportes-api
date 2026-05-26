@@ -16,12 +16,6 @@ from .models import (
     STATUS_ACTIVOS,
 )
 
-
-# ─────────────────────────────────────────────
-# FIX #2 — TRANSICIONES fuera de la clase
-# Constante de módulo, inmutable, sin riesgo de mutación en runtime
-# ─────────────────────────────────────────────
-
 TRANSICIONES_VALIDAS: dict[str, list[str]] = {
     StatusViaje.PREVIEW:              [StatusViaje.DOCUMENTADO, StatusViaje.CANCELADO, StatusViaje.FLETE_FALSO],
     StatusViaje.DOCUMENTADO:          [StatusViaje.ACEPTADO, StatusViaje.CANCELADO],
@@ -41,11 +35,6 @@ TRANSICIONES_VALIDAS: dict[str, list[str]] = {
     StatusViaje.ROBO_PARCIAL:         [StatusViaje.CERRADO],
     StatusViaje.ROBO_TOTAL:           [StatusViaje.CERRADO],
 }
-
-
-# ─────────────────────────────────────────────
-# SERIALIZERS DE APOYO
-# ─────────────────────────────────────────────
 
 class EvidenciaSerializer(serializers.ModelSerializer):
     subida_por_email = serializers.CharField(
@@ -172,17 +161,9 @@ class NotificacionSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'tipo_label', 'creado_en']
 
 
-# ─────────────────────────────────────────────
-# VIAJE — SERIALIZERS PRINCIPALES
-# ─────────────────────────────────────────────
-
 class ViajeListSerializer(serializers.ModelSerializer):
     """
     Vista compacta para listados (mapa, dashboard).
-
-    CONTRATO — la view debe usar:
-        Viaje.objects.select_related('cliente', 'operador', 'unidad', 'ruta')
-    Sin esto, cada campo source='x.y' dispara una query adicional (N+1).
     """
     status_label         = serializers.CharField(source='get_status_display', read_only=True)
     cliente_nombre       = serializers.CharField(source='cliente.nombre_corto', read_only=True)
@@ -211,11 +192,7 @@ class ViajeListSerializer(serializers.ModelSerializer):
 
 class ViajeDetailSerializer(serializers.ModelSerializer):
     """
-    Vista completa — paradas + bitácora.
-
-    CONTRATO — la view debe usar:
-        Viaje.objects.select_related('cliente', 'operador', 'unidad', 'ruta', 'cerrado_por', 'creado_por')
-                     .prefetch_related('paradas__evidencias', 'bitacora__usuario')
+    Vista completa. Incluye paradas + bitácora.
     """
     status_label         = serializers.CharField(source='get_status_display', read_only=True)
     cliente_nombre       = serializers.CharField(source='cliente.nombre_corto', read_only=True)
@@ -224,8 +201,7 @@ class ViajeDetailSerializer(serializers.ModelSerializer):
     esta_activo          = serializers.BooleanField(read_only=True)
     coordenadas_actuales = serializers.SerializerMethodField()
 
-    # FIX #5 — SerializerMethodField para campos opcionales
-    # CharField(source='ruta.nombre', default=None) puede devolver None donde DRF espera str
+    # SerializerMethodField para campos opcionales
     ruta_nombre       = serializers.SerializerMethodField()
     cerrado_por_email = serializers.SerializerMethodField()
     creado_por_email  = serializers.SerializerMethodField()
@@ -342,7 +318,7 @@ class ViajeCreateSerializer(serializers.ModelSerializer):
 class ViajeUpdateStatusSerializer(serializers.Serializer):
     """
     Cambio de status con validación de transiciones.
-    Usa TRANSICIONES_VALIDAS definida a nivel de módulo (fix #2).
+    Usa TRANSICIONES_VALIDAS definida a nivel de módulo
     """
     nuevo_status = serializers.ChoiceField(choices=StatusViaje.choices)
     comentario   = serializers.CharField(required=False, allow_blank=True, max_length=500)

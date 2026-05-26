@@ -6,7 +6,6 @@ from django.conf import settings
 class StatusViaje(models.TextChoices):
     """
     Ciclo de vida completo de un viaje.
-    Los 'a' son opcionales/alternativos según el PDF de referencia.
     """
     PREVIEW                     = 'preview',                    'Preview'
     FLETE_FALSO                 = 'flete_falso',                'Flete en falso'
@@ -56,7 +55,7 @@ class ViajeManager(models.Manager):
         return self.filter(cliente=cliente)
 
     def con_todo(self):
-        """Para el mapa y listados — evita N+1."""
+        """Para el mapa y listados."""
         return self.select_related(
             'cliente', 'unidad', 'operador', 'ruta'
         ).prefetch_related('paradas__punto')

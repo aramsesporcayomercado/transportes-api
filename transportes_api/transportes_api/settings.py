@@ -30,7 +30,7 @@ SECRET_KEY = 'django-insecure-cm1()+xkb!04982d9k9xf#v4-4*4i(15+06mtcn3qk4$3@c)9@
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0",]
 
 REST_FRAMEWORK = {
     
@@ -79,11 +79,6 @@ INSTALLED_APPS = [
 ]
 AUTH_USER_MODEL = 'usuarios.Usuario'
 
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels.layers.InMemoryChannelLayer",
-    }
-}
 
 # Le decimos a Django que use ASGI en lugar de WSGI
 ASGI_APPLICATION = "transportes_api.asgi.application"
@@ -123,7 +118,7 @@ CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1:5173',
 ]
 
-CORS_ALLOW_CREDENTIALS = True   # Necesario para que las cookies httpOnly viajen
+CORS_ALLOW_CREDENTIALS = True   
 
 CORS_ALLOW_HEADERS = [
     'accept',
@@ -134,7 +129,7 @@ CORS_ALLOW_HEADERS = [
 
 SIMPLE_JWT = {
     # Tiempos de vida
-    'ACCESS_TOKEN_LIFETIME':  timedelta(minutes=15),  # Corto — si se filtra, expira rápido
+    'ACCESS_TOKEN_LIFETIME':  timedelta(minutes=15), 
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
  
     # Seguridad
@@ -155,6 +150,26 @@ SIMPLE_JWT = {
 
 
 WSGI_APPLICATION = 'transportes_api.wsgi.application'
+
+if DEBUG:
+    # Desarrollo: todo en RAM, cero dependencias externas
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+else:
+    # Producción: Redis real
+    # REDIS_URL viene de variable de entorno en Railway/VPS
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "transportes_api": {
+                "hosts": [os.environ.get("REDIS_URL", "redis://127.0.0.1:6379")],
+            },
+        }
+    }
+
 
 
 # Database

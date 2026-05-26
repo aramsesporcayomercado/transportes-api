@@ -4,11 +4,6 @@ from django.db import models
 
 
 class Usuario(AbstractUser):
-    """
-    Usuario base del sistema. Extiende AbstractUser para mantener
-    compatibilidad con el sistema de auth de Django (permisos, admin, etc.)
-    El rol define qué puede ver y hacer cada usuario en el sistema.
-    """
 
     class Rol(models.TextChoices):
         SUPERADMIN       = 'superadmin',       'Super Administrador'

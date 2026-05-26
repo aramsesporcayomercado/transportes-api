@@ -1,12 +1,3 @@
-"""
-clientes/views.py
-=================
-Contratos de contexto (definidos en serializers.py):
-  - ContactoClienteSerializer.validate → context['cliente']
-  - RutaCreateSerializer.create        → context['cliente']
-  - PuntoSerializer.get_coordenadas    → solo lectura, sin contrato extra
-  - ClienteListSerializer.get_foto_url → context['request']
-"""
 from __future__ import annotations
 
 import logging
@@ -51,9 +42,6 @@ class EsLecturaOEscrituraConRol(permissions.BasePermission):
             return True
         return getattr(request.user, "rol", None) in ROLES_ESCRITURA
 
-
-#  Mixin serializer por acción
-
 class SerializerPorAccion:
     serializer_classes: dict[str, type] = {}
 
@@ -64,16 +52,6 @@ class SerializerPorAccion:
 #  ClienteViewSet 
 
 class ClienteViewSet(SerializerPorAccion, viewsets.ModelViewSet):
-    """
-    list           GET    /clientes/
-    create         POST   /clientes/
-    retrieve       GET    /clientes/{id}/
-    update         PUT    /clientes/{id}/
-    partial_update PATCH  /clientes/{id}/
-    destroy        DELETE /clientes/{id}/      → solo superadmin
-    desactivar     POST   /clientes/{id}/desactivar/
-    activar        POST   /clientes/{id}/activar/
-    """
 
     permission_classes = [EsLecturaOEscrituraConRol]
     filter_backends    = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -136,7 +114,7 @@ class ClienteViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="activar")
     def activar(self, request: Request, pk: str | None = None) -> Response:
-        """POST /clientes/{id}/activar/"""
+        
         cliente: Cliente = self.get_object()
         cliente.activo = True
         cliente.save(update_fields=["activo"])
@@ -144,16 +122,8 @@ class ClienteViewSet(SerializerPorAccion, viewsets.ModelViewSet):
         return Response({"detail": f"Cliente {cliente.codigo} activado."})
 
 
-#  ContactoClienteViewSet 
 
 class ContactoClienteViewSet(viewsets.ModelViewSet):
-    """
-    GET/POST   /clientes/{cliente_pk}/contactos/
-    PUT/PATCH  /clientes/{cliente_pk}/contactos/{id}/
-    DELETE     /clientes/{cliente_pk}/contactos/{id}/
-
-    CONTRATO: ContactoClienteSerializer.validate requiere context['cliente']
-    """
 
     permission_classes = [EsLecturaOEscrituraConRol]
     serializer_class   = ContactoClienteSerializer
@@ -174,14 +144,10 @@ class ContactoClienteViewSet(viewsets.ModelViewSet):
         serializer.save(cliente=cliente)
 
 
-#  PuntoViewSet 
+
 
 class PuntoViewSet(viewsets.ModelViewSet):
-    """
-    GET/POST   /clientes/{cliente_pk}/puntos/
-    PUT/PATCH  /clientes/{cliente_pk}/puntos/{id}/
-    DELETE     /clientes/{cliente_pk}/puntos/{id}/
-    """
+    
 
     permission_classes = [EsLecturaOEscrituraConRol]
     serializer_class   = PuntoSerializer
@@ -202,19 +168,9 @@ class PuntoViewSet(viewsets.ModelViewSet):
         logger.info("punto.creado", extra={"punto": punto.pk, "cliente": cliente.codigo})
 
 
-#  RutaViewSet 
+
 
 class RutaViewSet(SerializerPorAccion, viewsets.ModelViewSet):
-    """
-    GET/POST  /clientes/{cliente_pk}/rutas/
-    GET       /clientes/{cliente_pk}/rutas/{id}/
-    PUT/PATCH /clientes/{cliente_pk}/rutas/{id}/
-    DELETE    /clientes/{cliente_pk}/rutas/{id}/
-    activar   POST /clientes/{cliente_pk}/rutas/{id}/activar/
-    desactivar POST /clientes/{cliente_pk}/rutas/{id}/desactivar/
-
-    CONTRATO: RutaCreateSerializer.create requiere context['cliente']
-    """
 
     permission_classes = [EsLecturaOEscrituraConRol]
     filter_backends    = [DjangoFilterBackend, filters.SearchFilter]
@@ -245,7 +201,6 @@ class RutaViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 
     def get_serializer_context(self) -> dict:
         ctx = super().get_serializer_context()
-        # CONTRATO: RutaCreateSerializer.create requiere context['cliente']
         ctx["cliente"] = get_object_or_404(Cliente, pk=self.kwargs["cliente_pk"])
         return ctx
 

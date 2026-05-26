@@ -1,335 +1,153 @@
-# 🚛 Transportes API
+# Transportes API
 
-Sistema de gestión de flotillas y viajes en tiempo real con integración de IA vía Nanobot.
-
----
-
-## 📋 Descripción
-
-API REST construida con Django + DRF que gestiona el ciclo de vida completo de viajes de transporte de carga — desde la asignación del operador hasta el cierre del viaje — con rastreo GPS en tiempo real y consulta inteligente de ubicaciones vía agente IA.
+> Plataforma de gestión de flotillas y rastreo GPS en tiempo real.
 
 ---
 
-## 🏗️ Stack Tecnológico
+## ¿Qué es esto?
 
-| Capa | Tecnología |
-|------|-----------|
-| Backend | Django 6 + Django REST Framework |
-| WebSockets | Django Channels + Daphne |
-| Base de datos | PostgreSQL |
-| Autenticación | Token Authentication (DRF) |
-| Agente IA | Nanobot + Gemini Flash |
-| Protocolo IA | MCP (Model Context Protocol) |
+Backend para operaciones de transporte de carga. Cubre el ciclo completo de un viaje — asignación, tránsito, entregas y cierre — con rastreo GPS en tiempo real desde la app del operador hacia logística y clientes.
 
 ---
 
-## 📦 Apps y Modelos (21 modelos en 5 apps)
+## Características
 
-| App | Modelos |
-|-----|---------|
-| `usuarios` | Usuario (roles: superadmin, logistica, operador, cliente) |
-| `flotillas` | Unidad, PlacasUnidad, DimensionesUnidad, DocumentoUnidad, AsignacionOperador |
-| `operadores` | Operador, ContactoEmergencia, DocumentoOperador |
-| `clientes` | Cliente, ContactoCliente, Punto, Ruta, ParadaRuta |
-| `viajes` | Viaje, ParadaViaje, Evidencia, HistorialUbicacion, BitacoraViaje, Notificacion |
-
----
-
-## 🔐 Roles y Permisos
-
-| Acción | superadmin | logistica | operador | cliente |
-|--------|-----------|-----------|----------|---------|
-| GET (leer) | ✅ | ✅ | ✅ | ✅ |
-| POST / PUT / PATCH | ✅ | ✅ | ❌ | ❌ |
-| DELETE | ✅ | ❌ | ❌ | ❌ |
-| GPS ping (su viaje) | ✅ | ✅ | ✅ | ❌ |
-| Cambiar status | ✅ | ✅ | ✅* | ❌ |
-
-*Solo sobre su propio viaje asignado.
+- Gestión de unidades, operadores, clientes y rutas
+- Ciclo de vida completo de viajes con bitácora inmutable
+- Rastreo GPS en tiempo real vía WebSocket
+- Notificaciones por evento (status, llegadas, incidencias)
+- Autenticación por roles con acceso granular
+- Consulta en lenguaje natural vía agente IA (Nanobot + Gemini)
 
 ---
 
-## 🗺️ Mapa de la API — `/api/v1/`
+## Roles
 
-### Flotillas
-```
-GET/POST        /api/v1/flotillas/unidades/
-GET/PUT/DELETE  /api/v1/flotillas/unidades/{id}/
-POST            /api/v1/flotillas/unidades/{id}/cambiar-status/
-POST            /api/v1/flotillas/unidades/{id}/asignar-operador/
-POST            /api/v1/flotillas/unidades/{id}/desasignar-operador/
-GET             /api/v1/flotillas/unidades/{id}/historial/
+| Rol | Acceso |
+|-----|--------|
+| `superadmin` | Acceso completo |
+| `logistica` | Lectura y escritura, sin eliminación |
+| `operador` | Lectura y actualización de su propio viaje |
+| `cliente` | Solo lectura de sus viajes |
+
+---
+
+## Requisitos
+
+- Python 3.11+
+- PostgreSQL 15+
+- Node.js 18+ *(frontend, opcional)*
+
+---
+
+## Instalación
+
+```bash
+git clone https://github.com/tu-usuario/transportes-api.git
+cd transportes-api/transportes_api
+
+python -m venv ../venv
+source ../venv/bin/activate   # Windows: ..\venv\Scripts\activate
+
+pip install -r requirements.txt
+
+cp .env.example .env
+# Completa las variables en .env
+
+python manage.py migrate
+python manage.py runserver
 ```
 
-### Operadores
-```
-GET/POST        /api/v1/operadores/
-GET/PUT/DELETE  /api/v1/operadores/{id}/
-POST            /api/v1/operadores/{id}/dar-baja/
-POST            /api/v1/operadores/{id}/reactivar/
-```
+### Variables de entorno
 
-### Clientes
-```
-GET/POST        /api/v1/clientes/
-GET/PUT/DELETE  /api/v1/clientes/{id}/
-POST            /api/v1/clientes/{id}/desactivar/
-GET/POST        /api/v1/clientes/{id}/rutas/
-POST            /api/v1/clientes/{id}/rutas/{rid}/activar-ruta/
-```
-
-### Viajes
-```
-GET/POST        /api/v1/viajes/
-GET/PUT/DELETE  /api/v1/viajes/{id}/
-POST            /api/v1/viajes/{id}/cambiar-status/
-POST            /api/v1/viajes/{id}/gps-ping/
-GET             /api/v1/viajes/{id}/ubicacion/
-GET             /api/v1/viajes/{id}/bitacora/
-GET             /api/v1/viajes/{id}/notificaciones/
-POST            /api/v1/viajes/{id}/notificaciones/{nid}/marcar-leida/
+```env
+SECRET_KEY=
+DEBUG=False
+DATABASE_URL=postgresql://usuario:password@localhost:5432/transportes_db
+ALLOWED_HOSTS=localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=http://localhost:5173
 ```
 
 ---
 
-## ⚡ WebSockets — GPS en Tiempo Real
+## API
 
-Canal WebSocket por viaje para rastreo GPS en tiempo real.
+Base URL: `http://localhost:8000/api/v1/`
+
+Todas las rutas protegidas requieren el header:
+```
+Authorization: Bearer <token>
+```
+
+### Autenticación
+
+```
+POST   /auth/login/
+POST   /auth/refresh/
+POST   /auth/logout/
+GET    /auth/me/
+```
+
+### Recursos principales
+
+```
+/flotillas/unidades/
+/operadores/
+/clientes/
+/viajes/
+```
+
+---
+
+## WebSocket — GPS en tiempo real
+
+Conexión por viaje:
 
 ```
 ws://localhost:8000/ws/viajes/{viaje_id}/
 ```
 
-### Mensajes entrantes (cliente → servidor)
+La autenticación se pasa como parámetro en la URL al conectar.
+
+**Mensajes disponibles:**
 
 ```json
 { "type": "gps_ping", "latitud": 32.5027, "longitud": -117.0037, "velocidad": 65 }
 { "type": "ping" }
 ```
 
-### Mensajes salientes (servidor → todos en el grupo)
-
-```json
-{ "type": "location_update", "viaje_id": "uuid", "lat": 32.5027, "lng": -117.0037, "velocidad": 65, "timestamp": "..." }
-{ "type": "status_change", "viaje_id": "uuid", "status_anterior": "cargando", "status_nuevo": "cargado_en_transito" }
-{ "type": "error", "code": "forbidden", "detail": "Solo el operador asignado puede enviar ping." }
-```
-
-### Códigos de cierre WebSocket
-
-| Código | Significado |
-|--------|-------------|
-| 4001 | No autenticado |
-| 4003 | Sin permiso |
-| 4004 | Viaje no encontrado |
+El servidor emite actualizaciones de ubicación y cambios de status a todos los conectados al viaje en tiempo real.
 
 ---
 
-## 🤖 Integración con Nanobot (IA)
-
-[Nanobot](https://github.com/HKUDS/nanobot) es un agente IA ligero que se conecta a esta API vía MCP (Model Context Protocol). Permite consultar la ubicación de camiones en lenguaje natural.
-
-### ¿Cómo funciona?
-
-```
-Usuario pregunta → Nanobot (Gemini Flash) → MCP Server → GET /viajes/{id}/ubicacion/ → coordenadas + link Google Maps
-```
-
-### Configurar Nanobot
-
-1. Clona e instala Nanobot:
-```bash
-git clone https://github.com/HKUDS/nanobot.git
-cd nanobot
-pip install -e .
-nanobot onboard
-```
-
-2. Configura Gemini en `~/.nanobot/config.json`:
-```json
-{
-  "providers": {
-    "gemini": { "apiKey": "TU_GEMINI_API_KEY" }
-  },
-  "agents": {
-    "defaults": {
-      "provider": "gemini",
-      "model": "gemini-2.0-flash"
-    }
-  }
-}
-```
-
-3. Registra el MCP server en `~/.nanobot/config.json`:
-```json
-{
-  "tools": {
-    "mcpServers": {
-      "transportes": {
-        "command": "python",
-        "args": ["ruta/completa/al/archivo/mcp/mcp_transportes.py"],
-        "env": {
-          "API_TOKEN": "tu_token_de_django",
-          "API_BASE": "http://127.0.0.1:8000/api/v1"
-        }
-      }
-    }
-  }
-}
-```
-
-4. Genera tu token de API:
-```bash
-python manage.py shell
-```
-```python
-from rest_framework.authtoken.models import Token
-from django.contrib.auth import get_user_model
-User = get_user_model()
-user = User.objects.get(email='tu@email.com')
-token, _ = Token.objects.get_or_create(user=user)
-print(token.key)
-```
-
-5. Inicia Nanobot y pregunta:
-```bash
-nanobot agent
-# → ¿Dónde está el camión del viaje {uuid}?
-```
-
----
-
-## 🚀 Instalación Local
-
-### Prerrequisitos
-- Python 3.11+
-- PostgreSQL 15+
-
-### Pasos
-
-```bash
-# 1. Clonar el repo
-git clone https://github.com/tu-usuario/transportes-api.git
-cd transportes-api/transportes_api
-
-# 2. Crear entorno virtual
-python -m venv venv
-venv\Scripts\activate      # Windows
-source venv/bin/activate   # Linux/Mac
-
-# 3. Instalar dependencias
-pip install -r requirements.txt
-
-# 4. Configurar variables de entorno
-cp .env.example .env
-# Edita .env con tus credenciales
-
-# 5. Crear base de datos transportes_db en PostgreSQL
-# Usa pgAdmin o psql: CREATE DATABASE transportes_db;
-
-# 6. Migraciones
-python manage.py migrate
-
-# 7. Crear superusuario
-python manage.py shell
-```
-```python
-from django.contrib.auth import get_user_model
-User = get_user_model()
-User.objects.create_superuser(
-    email='admin@ejemplo.com',
-    password='password',
-    username='admin',
-    rol='superadmin'
-)
-```
-
-```bash
-# 8. Levantar servidor
-python manage.py runserver
-```
-
----
-
-## 🌱 Datos de Prueba (Seed)
-
-El proyecto incluye un script `seed.py` que crea datos realistas para probar la API y Nanobot:
-
-- **3 clientes:** Barcel, Coala y Vaquita Feliz
-- **3 unidades:** 2 tractocamiones y 1 rabón
-- **3 operadores** con licencias y datos completos
-- **3 viajes activos** con historial GPS real para probar en el mapa
-
-### Ejecutar el seed
+## Datos de prueba
 
 ```bash
 python manage.py shell < seed.py
 ```
 
-Al terminar imprime los IDs de cada viaje:
-
-```
-📋 IDs para probar en Nanobot:
-   Barcel        → uuid-del-viaje
-   Coala         → uuid-del-viaje
-   Vaquita Feliz → uuid-del-viaje
-
-💬 Pregúntale a Nanobot:
-   ¿Dónde está el camión del viaje uuid-del-viaje?
-```
+Crea clientes, unidades, operadores y viajes activos con historial GPS para desarrollo.
 
 ---
 
-## 🖥️ Django Admin
+## Agente IA (Nanobot)
 
-Para insertar y administrar datos visualmente entra al panel de administración:
+Consulta la ubicación de unidades en lenguaje natural:
 
 ```
-http://127.0.0.1:8000/admin/
+¿Dónde está el camión del viaje abc-123?
 ```
 
-Inicia sesión con el superusuario que creaste. Desde ahí puedes crear clientes, unidades, operadores y viajes sin necesidad de frontend.
+Requiere configurar Nanobot con una API key de Gemini. Ver guía en `/docs/nanobot.md`.
 
 ---
 
-## 📁 Estructura del Proyecto
+## Stack
 
-```
-transportes-api/
-├── transportes_api/
-│   ├── clientes/
-│   │   └── admin.py          ← Panel admin clientes
-│   ├── flotillas/
-│   │   └── admin.py          ← Panel admin flotillas
-│   ├── operadores/
-│   │   └── admin.py          ← Panel admin operadores
-│   ├── usuarios/
-│   │   └── admin.py          ← Panel admin usuarios
-│   ├── viajes/
-│   │   ├── models.py
-│   │   ├── serializers.py
-│   │   ├── views.py
-│   │   ├── consumers.py      ← WebSocket GPS
-│   │   ├── routing.py        ← Rutas WebSocket
-│   │   └── admin.py          ← Panel admin viajes
-│   ├── transportes_api/
-│   │   ├── settings.py
-│   │   ├── urls.py
-│   │   └── asgi.py           ← ASGI + Channels
-│   └── manage.py
-├── mcp/
-│   ├── mcp_transportes.py    ← MCP Server para Nanobot
-│   └── .env.example
-├── seed.py                   ← Datos de prueba
-├── .env.example
-├── requirements.txt
-└── README.md
-```
+Django 6 · Django REST Framework · Django Channels · PostgreSQL · SimpleJWT · Nanobot
 
 ---
 
-## 👨‍💻 Desarrollado por
+## Contribución
 
-Arath Porcayo — Sistema de gestión de flotillas con IA integrada.
-
-> Construido con Django, DRF, Django Channels, Nanobot y mucho café ☕
+Repositorio privado. Revisa [CONTRIBUTING.md](./CONTRIBUTING.md) para la guía de ramas, commits y pull requests.

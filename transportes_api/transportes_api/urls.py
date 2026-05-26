@@ -29,6 +29,7 @@ from viajes.views import (
     ViajeViewSet,
 )
 
+
 #  Router raíz
 router = DefaultRouter()
 
@@ -87,7 +88,7 @@ api_v1 = [
     path("", include(clientes_router.urls)),
     path("", include(viajes_router.urls)),
     path("", include(paradas_router.urls)),
-    path("auth/", include("usuarios.urls"))
+    path("auth/", include("usuarios.url"))
 ]
 
 urlpatterns = [

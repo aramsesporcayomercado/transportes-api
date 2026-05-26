@@ -1,17 +1,3 @@
-"""
-viajes/views.py
-===============
-Contratos de contexto (definidos en serializers.py):
-  - ViajeUpdateStatusSerializer.validate_nuevo_status → context['viaje'] + context['request']
-  - ViajeCreateSerializer.create                      → context['request']
-  - EvidenciaCreateSerializer                         → solo data, sin contrato extra
-  - GPSPingSerializer                                 → solo data, persiste HistorialUbicacion
-
-Nota sobre Google Maps:
-  Las coordenadas se almacenan aquí (lat/lng en HistorialUbicacion).
-  La visualización en mapa se hace en React con la Google Maps JS API.
-  El GPS en tiempo real usará el WebSocket Consumer (siguiente fase).
-"""
 from __future__ import annotations
 
 import logging
@@ -87,7 +73,6 @@ class PermisosViaje(permissions.BasePermission):
         return False
 
 
-#  Mixin serializer por acción
 
 class SerializerPorAccion:
     serializer_classes: dict[str, type] = {}
@@ -99,21 +84,6 @@ class SerializerPorAccion:
 #  ViajeViewSet
 
 class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
-    """
-    list            GET    /viajes/
-    create          POST   /viajes/                              (logística/superadmin)
-    retrieve        GET    /viajes/{id}/
-    update          PUT    /viajes/{id}/                         (logística/superadmin)
-    partial_update  PATCH  /viajes/{id}/
-    destroy         DELETE /viajes/{id}/                         (solo superadmin, solo PREVIEW)
-
-    cambiar_status  POST   /viajes/{id}/cambiar-status/
-    gps_ping        POST   /viajes/{id}/gps-ping/               (operador — HTTP fallback)
-    ubicacion       GET    /viajes/{id}/ubicacion/              (historial GPS)
-    bitacora        GET    /viajes/{id}/bitacora/
-    notificaciones  GET    /viajes/{id}/notificaciones/
-    marcar_leida    POST   /viajes/{id}/notificaciones/{nid}/marcar-leida/
-    """
 
     permission_classes = [PermisosViaje]
     filter_backends    = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -135,20 +105,18 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
         qs = Viaje.objects.all()
 
         if self.action == "list":
-            # ViajeListSerializer.coordenadas_actuales → ultima_ubicacion (campo o property)
-            # cliente_nombre, operador_nombre, unidad_codigo → select_related
             return (
-                qs.select_related("cliente", "operador", "unidad", "ruta")
-                  .only(
-                      "id", "folio", "status",
-                      "fecha_carga_programada", "fecha_descarga_programada",
-                      "tipo_carga", "precio_viaje", "creado_en",
-                      "ultima_ubicacion",
-                      "cliente__nombre_corto",
-                      "operador__nombre", "operador__apellido_paterno",
-                      "unidad__codigo",
-                  )
-            )
+                qs.select_related("cliente", "operador", "unidad")  # ← ruta eliminada
+                .only(
+                "id", "folio", "status",
+                "fecha_carga_programada", "fecha_descarga_programada",
+                "tipo_carga", "precio_viaje", "creado_en",
+                "ubicacion_lat", "ubicacion_lng",   # ← para coordenadas_actuales
+                "cliente__nombre_corto",
+                "operador__nombre", "operador__apellido_paterno",
+                "unidad__codigo",
+                )
+        )
 
         if self.action == "retrieve":
             # ViajeDetailSerializer: paradas + bitacora completo
@@ -188,7 +156,7 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 
     def perform_create(self, serializer: serializers.Serializer) -> None:
         self._solo_roles_escritura(self.request)
-        # CONTRATO: ViajeCreateSerializer.create usa context['request'].user como creado_por
+        
         viaje = serializer.save()
         logger.info("viaje.creado", extra={"folio": viaje.folio, "user": self.request.user.email})
 
@@ -200,17 +168,12 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
         logger.warning("viaje.eliminado", extra={"folio": instance.folio, "user": self.request.user.email})
         instance.delete()
 
-    #  @action: cambiar_status 
+    #  cambiar_status 
 
     @action(detail=True, methods=["post"], url_path="cambiar-status")
     @transaction.atomic
     def cambiar_status(self, request: Request, pk: str | None = None) -> Response:
-        """
-        POST /viajes/{id}/cambiar-status/
-        body: { nuevo_status, comentario? }
-
-        CONTRATO: ViajeUpdateStatusSerializer requiere context['viaje'] + context['request']
-        """
+        
         viaje: Viaje = self.get_object()
 
         ser = ViajeUpdateStatusSerializer(
@@ -252,13 +215,11 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
-    # @action: gps_ping (HTTP fallback — WebSocket es el canal principal) 
+    # gps_ping (HTTP fallback — WebSocket es el canal principal) 
 
     @action(detail=True, methods=["post"], url_path="gps-ping")
     def gps_ping(self, request: Request, pk: str | None = None) -> Response:
         """
-        POST /viajes/{id}/gps-ping/
-        body: { latitud, longitud, velocidad? }
 
         Persiste en HistorialUbicacion y actualiza ultima_ubicacion del viaje.
         El canal principal será WebSocket (siguiente fase).
@@ -298,14 +259,10 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 
         return Response({"detail": "Ubicación registrada."}, status=status.HTTP_201_CREATED)
 
-    #  @action: ubicacion (historial GPS) 
+    # ubicacion (historial GPS) 
 
     @action(detail=True, methods=["get"], url_path="ubicacion")
     def ubicacion(self, request: Request, pk: str | None = None) -> Response:
-        """
-        GET /viajes/{id}/ubicacion/
-        Retorna el historial de coordenadas. React lo usará para dibujar la ruta en Maps.
-        """
         viaje: Viaje = self.get_object()
         limite = int(request.query_params.get("limite", 200))
         qs     = (
@@ -315,7 +272,7 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
         )
         return Response(HistorialUbicacionSerializer(qs, many=True).data)
 
-    #  @action: bitacora 
+    #  bitacora 
 
     @action(detail=True, methods=["get"], url_path="bitacora")
     def bitacora(self, request: Request, pk: str | None = None) -> Response:
@@ -328,11 +285,11 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
         )
         return Response(BitacoraViajeSerializer(qs, many=True).data)
 
-    #  @action: notificaciones 
+    #  notificaciones 
 
     @action(detail=True, methods=["get"], url_path="notificaciones")
     def notificaciones(self, request: Request, pk: str | None = None) -> Response:
-        """GET /viajes/{id}/notificaciones/   ?solo_no_leidas=true"""
+        
         viaje: Viaje = self.get_object()
         qs = Notificacion.objects.filter(viaje=viaje).order_by("-creado_en")
         if request.query_params.get("solo_no_leidas") == "true":
@@ -356,15 +313,7 @@ class ViajeViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 #  ParadaViajeViewSet 
 
 class ParadaViajeViewSet(viewsets.ModelViewSet):
-    """
-    GET/POST   /viajes/{viaje_pk}/paradas/
-    PUT/PATCH  /viajes/{viaje_pk}/paradas/{id}/
-    DELETE     /viajes/{viaje_pk}/paradas/{id}/
-
-    Acciones extra:
-      POST /viajes/{viaje_pk}/paradas/{id}/llegar/
-      POST /viajes/{viaje_pk}/paradas/{id}/salir/
-    """
+    
 
     permission_classes = [PermisosViaje]
     filter_backends    = [filters.OrderingFilter]
@@ -413,10 +362,6 @@ class ParadaViajeViewSet(viewsets.ModelViewSet):
 #  EvidenciaViewSet 
 
 class EvidenciaViewSet(viewsets.ModelViewSet):
-    """
-    GET/POST   /viajes/{viaje_pk}/paradas/{parada_pk}/evidencias/
-    DELETE     /viajes/{viaje_pk}/paradas/{parada_pk}/evidencias/{id}/  → solo superadmin/logística
-    """
 
     permission_classes = [PermisosViaje]
 

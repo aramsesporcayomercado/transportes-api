@@ -31,7 +31,7 @@ ROLES_ESCRITURA = {ROL_SUPERADMIN, ROL_LOGISTICA}
 
 
 class SerializerPorAccion:
-    """Mixin reutilizable — igual que en viajes."""
+    
     serializer_classes: dict = {}
 
     def get_serializer_class(self):
@@ -39,18 +39,6 @@ class SerializerPorAccion:
 
 
 class IncidenciaViewSet(SerializerPorAccion, viewsets.ModelViewSet):
-    """
-    list           GET    /incidencias/
-    create         POST   /incidencias/
-    retrieve       GET    /incidencias/{id}/
-    update         PUT    /incidencias/{id}/
-    partial_update PATCH  /incidencias/{id}/
-    destroy        DELETE /incidencias/{id}/   (solo superadmin)
-
-    cambiar_status POST   /incidencias/{id}/cambiar-status/
-    agregar_evidencia POST /incidencias/{id}/evidencias/
-    evidencias     GET    /incidencias/{id}/evidencias/
-    """
 
     filter_backends  = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['status', 'tipo', 'prioridad', 'operador', 'viaje', 'unidad']
@@ -125,22 +113,11 @@ class IncidenciaViewSet(SerializerPorAccion, viewsets.ModelViewSet):
         )
         instance.delete()
 
-    #  @action: cambiar_status 
+    #cambiar_status 
 
     @action(detail=True, methods=['post'], url_path='cambiar-status')
     @transaction.atomic
     def cambiar_status(self, request: Request, pk: str | None = None) -> Response:
-        """
-        POST /incidencias/{id}/cambiar-status/
-        body: { nuevo_status, notas_resolucion? }
-
-        Transiciones:
-            abierta → en_proceso → resuelta → cerrada
-
-        Solo logística/superadmin pueden cambiar status.
-        Al resolver se registra quién y cuándo.
-        Al cerrar solo superadmin.
-        """
         incidencia: Incidencia = self.get_object()
         rol = getattr(request.user, 'rol', None)
 
@@ -198,13 +175,7 @@ class IncidenciaViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='evidencias')
     def evidencias(self, request: Request, pk: str | None = None) -> Response:
-        """
-        GET  /incidencias/{id}/evidencias/ → lista de evidencias
-        POST /incidencias/{id}/evidencias/ → subir evidencia
 
-        El operador puede subir evidencias de sus propias incidencias.
-        Logística puede subir en cualquiera.
-        """
         incidencia: Incidencia = self.get_object()
 
         if request.method == 'GET':

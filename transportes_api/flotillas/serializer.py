@@ -74,10 +74,6 @@ class AsignacionOperadorSerializer(serializers.ModelSerializer):
 
 
 class AsignacionOperadorCreateSerializer(serializers.ModelSerializer):
-    """
-    Asigna un operador a una unidad.
-    FIX #3 — guard explícito si el contexto 'unidad' llega None.
-    """
 
     class Meta:
         model  = AsignacionOperador
@@ -121,12 +117,7 @@ class AsignacionOperadorCreateSerializer(serializers.ModelSerializer):
 
 
 class UnidadListSerializer(serializers.ModelSerializer):
-    """
-    Vista compacta para listados y selectores.
 
-    CONTRATO — la view debe usar:
-        Unidad.objects.prefetch_related('asignaciones__operador')
-    """
     tipo_label             = serializers.CharField(source='get_tipo_display', read_only=True)
     status_label           = serializers.CharField(source='get_status_display', read_only=True)
     operador_actual_nombre = serializers.SerializerMethodField()
@@ -149,13 +140,6 @@ class UnidadListSerializer(serializers.ModelSerializer):
 
 
 class UnidadDetailSerializer(serializers.ModelSerializer):
-    """
-    Vista completa: unidad + placas + dimensiones + documentos + asignaciones.
-
-    CONTRATO — la view debe usar:
-        Unidad.objects.select_related('placas', 'dimensiones')
-                      .prefetch_related('documentos', 'asignaciones__operador')
-    """
     tipo_label             = serializers.CharField(source='get_tipo_display', read_only=True)
     status_label           = serializers.CharField(source='get_status_display', read_only=True)
     combustible_label      = serializers.CharField(source='get_tipo_combustible_display', read_only=True)

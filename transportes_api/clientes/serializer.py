@@ -10,10 +10,6 @@ from .models import (
     ParadaRuta,
 )
 
-
-
-# SERIALIZERS DE APOYO
-
 class ContactoClienteSerializer(serializers.ModelSerializer):
 
     class Meta:
