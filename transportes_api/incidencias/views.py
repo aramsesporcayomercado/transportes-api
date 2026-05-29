@@ -10,6 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
+from transportes_api.core.mixins import SerializerPorAccion
 
 
 from .models import Incidencia, EvidenciaIncidencia, StatusIncidencia
@@ -28,14 +29,6 @@ ROL_SUPERADMIN = 'superadmin'
 ROL_LOGISTICA  = 'logistica'
 ROL_OPERADOR   = 'operador'
 ROLES_ESCRITURA = {ROL_SUPERADMIN, ROL_LOGISTICA}
-
-
-class SerializerPorAccion:
-    
-    serializer_classes: dict = {}
-
-    def get_serializer_class(self):
-        return self.serializer_classes.get(self.action, self.serializer_class)
 
 
 class IncidenciaViewSet(SerializerPorAccion, viewsets.ModelViewSet):

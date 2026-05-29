@@ -10,6 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
+from transportes_api.core.mixins import SerializerPorAccion
 
 from .models import Cliente, ContactoCliente, Punto, Ruta, ParadaRuta
 from .serializer import (
@@ -41,13 +42,6 @@ class EsLecturaOEscrituraConRol(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return True
         return getattr(request.user, "rol", None) in ROLES_ESCRITURA
-
-class SerializerPorAccion:
-    serializer_classes: dict[str, type] = {}
-
-    def get_serializer_class(self) -> type:  # type: ignore[override]
-        return self.serializer_classes.get(self.action, super().get_serializer_class())  # type: ignore[misc]
-
 
 #  ClienteViewSet 
 

@@ -1,10 +1,3 @@
-"""
-flotillas/views.py
-==================
-Contratos de contexto que DEBEN cumplirse (definidos en serializers.py):
-  - UnidadStatusSerializer            → context['unidad']
-  - AsignacionOperadorCreateSerializer → context['unidad']
-"""
 from __future__ import annotations
 
 import logging
@@ -18,6 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
+from transportes_api.core.mixins import SerializerPorAccion
 
 from .models import AsignacionOperador, DocumentoUnidad, PlacasUnidad, Unidad
 from .serializer import (
@@ -49,15 +43,6 @@ class EsLecturaOEscrituraConRol(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return True
         return getattr(request.user, "rol", None) in ROLES_ESCRITURA
-
-
-#  Mixin serializer por acción 
-
-class SerializerPorAccion:
-    serializer_classes: dict[str, type] = {}
-
-    def get_serializer_class(self) -> type:  # type: ignore[override]
-        return self.serializer_classes.get(self.action, super().get_serializer_class())  # type: ignore[misc]
 
 
 #  UnidadViewSet

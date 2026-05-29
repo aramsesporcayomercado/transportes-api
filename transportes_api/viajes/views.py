@@ -12,6 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
+from transportes_api.core.mixins import SerializerPorAccion
 
 from .models import (
     BitacoraViaje,
@@ -71,15 +72,6 @@ class PermisosViaje(permissions.BasePermission):
         if rol == ROL_OPERADOR:
             return obj.operador_id == getattr(request.user, "operador_id", None)
         return False
-
-
-
-class SerializerPorAccion:
-    serializer_classes: dict[str, type] = {}
-
-    def get_serializer_class(self) -> type:  # type: ignore[override]
-        return self.serializer_classes.get(self.action, super().get_serializer_class())  # type: ignore[misc]
-
 
 #  ViajeViewSet
 

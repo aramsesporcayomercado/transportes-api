@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -11,6 +10,9 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
+from transportes_api.viajes.models import Viaje
+
+from transportes_api.core.mixins import SerializerPorAccion
 
 from .models import ContactoEmergenciaOperador, DocumentoOperador, Operador
 from .serializer import (
@@ -28,8 +30,6 @@ ROL_LOGISTICA   = "logistica"
 ROLES_ESCRITURA = {ROL_SUPERADMIN, ROL_LOGISTICA}
 
 
-#  Permisos 
-
 class EsLecturaOEscrituraConRol(permissions.BasePermission):
     message = "Solo 'superadmin' o 'logistica' pueden modificar operadores."
 
@@ -41,19 +41,7 @@ class EsLecturaOEscrituraConRol(permissions.BasePermission):
         return getattr(request.user, "rol", None) in ROLES_ESCRITURA
 
 
-
-
-class SerializerPorAccion:
-    serializer_classes: dict[str, type] = {}
-
-    def get_serializer_class(self) -> type:  # type: ignore[override]
-        return self.serializer_classes.get(self.action, super().get_serializer_class())  # type: ignore[misc]
-
-
-
-
 class OperadorViewSet(SerializerPorAccion, viewsets.ModelViewSet):
-    
     permission_classes = [EsLecturaOEscrituraConRol]
     filter_backends    = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields   = ["activo", "tipo_licencia", "es_permisionario"]
@@ -70,22 +58,17 @@ class OperadorViewSet(SerializerPorAccion, viewsets.ModelViewSet):
         "partial_update": OperadorCreateSerializer,
     }
 
-    def get_queryset(self):  # type: ignore[override]
+    def get_queryset(self):
         qs = Operador.objects.all()
 
         if self.action == "list":
-            # operador_actual_codigo usa unidad_actual → AsignacionOperador inversa
-            # OperadorListSerializer.get_unidad_actual_codigo llama obj.unidad_actual
-            return qs.prefetch_related("asignaciones__unidad")
+            return qs.prefetch_related("asignaciones_unidad__unidad")
 
         if self.action == "retrieve":
-            # OperadorDetailSerializer.contactos_emergencia + documentos
-            return (
-                qs.prefetch_related(
-                    "contactos_emergencia",
-                    "documentos",
-                    "asignaciones__unidad",
-                )
+            return qs.prefetch_related(
+                "contactos_emergencia",
+                "documentos",
+                "asignaciones_unidad__unidad",
             )
 
         if self.action in ("update", "partial_update", "dar_baja", "reactivar"):
@@ -95,26 +78,25 @@ class OperadorViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 
     def perform_create(self, serializer: serializers.Serializer) -> None:
         op = serializer.save()
-        logger.info("operador.creado", extra={"no_empleado": op.no_empleado, "user": self.request.user.email})
+        logger.info(
+            "operador.creado",
+            extra={"no_empleado": op.no_empleado, "user": self.request.user.email},
+        )
 
     def perform_destroy(self, instance: Operador) -> None:
         if getattr(self.request.user, "rol", None) != ROL_SUPERADMIN:
             raise PermissionDenied("Solo superadmin puede eliminar operadores.")
-        logger.warning("operador.eliminado", extra={"no_empleado": instance.no_empleado})
+        logger.warning(
+            "operador.eliminado",
+            extra={"no_empleado": instance.no_empleado, "user": self.request.user.email},
+        )
         instance.delete()
-
-    #  dar_baja
 
     @action(detail=True, methods=["post"], url_path="dar-baja")
     def dar_baja(self, request: Request, pk: str | None = None) -> Response:
-        """
-        POST /operadores/{id}/dar-baja/
-        Marca el operador como inactivo. Valida que no tenga viaje activo.
-        """
         operador: Operador = self.get_object()
 
-        # Guard: no dar de baja con viaje en curso
-        from transportes_api.viajes.models import Viaje, STATUS_ACTIVOS
+        STATUS_ACTIVOS = Viaje.StatusViaje.STATUS_ACTIVOS
         if Viaje.objects.filter(operador=operador, status__in=STATUS_ACTIVOS).exists():
             return Response(
                 {"detail": f"{operador.no_empleado} tiene un viaje activo. Finalízalo primero."},
@@ -123,25 +105,25 @@ class OperadorViewSet(SerializerPorAccion, viewsets.ModelViewSet):
 
         operador.activo = False
         operador.save(update_fields=["activo"])
-        logger.info("operador.baja", extra={"no_empleado": operador.no_empleado, "user": request.user.email})
+        logger.info(
+            "operador.baja",
+            extra={"no_empleado": operador.no_empleado, "user": request.user.email},
+        )
         return Response({"detail": "Operador dado de baja."})
-
-    #  reactivar 
 
     @action(detail=True, methods=["post"], url_path="reactivar")
     def reactivar(self, request: Request, pk: str | None = None) -> Response:
-        """POST /operadores/{id}/reactivar/"""
         operador: Operador = self.get_object()
         operador.activo = True
         operador.save(update_fields=["activo"])
-        logger.info("operador.reactivado", extra={"no_empleado": operador.no_empleado})
+        logger.info(
+            "operador.reactivado",
+            extra={"no_empleado": operador.no_empleado, "user": request.user.email},
+        )
         return Response({"detail": "Operador reactivado."})
 
 
-#  ContactoEmergenciaViewSet 
-
 class ContactoEmergenciaViewSet(viewsets.ModelViewSet):
-
     permission_classes = [EsLecturaOEscrituraConRol]
     serializer_class   = ContactoEmergenciaSerializer
 
@@ -152,7 +134,6 @@ class ContactoEmergenciaViewSet(viewsets.ModelViewSet):
 
     def get_serializer_context(self) -> dict:
         ctx = super().get_serializer_context()
-        # Inyectar 'operador' para la validación del límite de 3 contactos
         ctx["operador"] = get_object_or_404(Operador, pk=self.kwargs["operador_pk"])
         return ctx
 
@@ -161,10 +142,7 @@ class ContactoEmergenciaViewSet(viewsets.ModelViewSet):
         serializer.save(operador=operador)
 
 
-#  DocumentoOperadorViewSet 
-
 class DocumentoOperadorViewSet(viewsets.ModelViewSet):
-
     permission_classes = [EsLecturaOEscrituraConRol]
     serializer_class   = DocumentoOperadorSerializer
     filter_backends    = [DjangoFilterBackend]
@@ -179,11 +157,17 @@ class DocumentoOperadorViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer: serializers.Serializer) -> None:
         operador = get_object_or_404(Operador, pk=self.kwargs["operador_pk"])
-        doc      = serializer.save(operador=operador, subido_por=self.request.user)
-        logger.info("doc_operador.subido", extra={"doc": doc.pk, "tipo": doc.tipo})
+        doc      = serializer.save(operador=operador)
+        logger.info(
+            "doc_operador.subido",
+            extra={"doc": str(doc.pk), "tipo": doc.tipo, "operador": operador.no_empleado},
+        )
 
     def perform_destroy(self, instance: DocumentoOperador) -> None:
         if getattr(self.request.user, "rol", None) != ROL_SUPERADMIN:
             raise PermissionDenied("Solo superadmin puede eliminar documentos.")
-        logger.warning("doc_operador.eliminado", extra={"doc": instance.pk})
+        logger.warning(
+            "doc_operador.eliminado",
+            extra={"doc": str(instance.pk), "user": self.request.user.email},
+        )
         instance.delete()
