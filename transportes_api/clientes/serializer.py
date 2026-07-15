@@ -9,7 +9,7 @@ from .models import (
     Ruta,
     ParadaRuta,
 )
-
+from viajes.models import STATUS_ACTIVOS
 class ContactoClienteSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -195,7 +195,7 @@ class ClienteListSerializer(serializers.ModelSerializer):
 
     def get_total_viajes(self, obj: Cliente) -> int:
         # Solo los activos — el conteo completo iría en el detalle
-        from transportes_api.viajes.models import STATUS_ACTIVOS
+        
         return obj.viajes.filter(status__in=STATUS_ACTIVOS).count()
 
 

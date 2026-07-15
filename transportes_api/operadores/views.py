@@ -10,9 +10,9 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
-from transportes_api.viajes.models import Viaje
+from viajes.models import Viaje
 
-from transportes_api.core.mixins import SerializerPorAccion
+from core.mixins import SerializerPorAccion
 
 from .models import ContactoEmergenciaOperador, DocumentoOperador, Operador
 from .serializer import (

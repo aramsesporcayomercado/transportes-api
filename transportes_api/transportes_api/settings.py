@@ -75,6 +75,7 @@ INSTALLED_APPS = [
     'usuarios',
     'incidencias',
     'gastos',
+    'core',
     "django_filters"
 ]
 AUTH_USER_MODEL = 'usuarios.Usuario'
@@ -177,6 +178,7 @@ else:
 
 
 DATABASES = {
+
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("DB_NAME"),

@@ -78,6 +78,7 @@ class Unidad(models.Model):
     # Auditoría
     creado_en        = models.DateTimeField(auto_now_add=True)
     actualizado_en   = models.DateTimeField(auto_now=True)
+    creado_por = models.ForeignKey('usuarios.Usuario', on_delete=models.SET_NULL, null=True, blank=True, related_name='unidades_creadas')
 
     objects = UnidadManager()
 
